@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, FlatList, SafeAreaView, Alert } from "react-native";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, FlatList, SafeAreaView, Alert, TextInput } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
 
@@ -17,9 +17,16 @@ const Home = () => {
   const [isCheckedIn, setisCheckedIn] = useState(false);
   // 3. STATE UNTUK JAM DIGITAL
   const [currentTime, setCurrentTime] = useState(`Memuat jam...`);
-  const upcoming = historyData.filter(item => item.date >= new Date().toLocaleDateString('id-ID'));
-  const present = historyData.filter(item => item.status === "Present").length;
-  const absent = historyData.filter(item => item.status === "Absent").length;
+  // 4. STATE & REF UNTUK CATATAN (BARU)
+  const [note, setNote] = useState("");
+  const noteInputRef = useRef(""); // Membuat "kait" kosong untuk UI
+  // 5. OPTIMASI KOMPUTASI DENGAN useMemo
+  const attendancceStats = useMemo(() => {
+    console.log("Menghitung ulang statistik kehadiran...");
+    const presentCount = historyData.filter(item => item.status === "Present").length;
+    const absentCount = historyData.filter(item => item.status === "Absent").length;
+    return { present: presentCount, absent: absentCount };
+  }, [historyData]);
 
   // EFEK SIKLUS HIDUP (Mounting & Unmounting)
   useEffect(() => {
@@ -39,6 +46,13 @@ const Home = () => {
   const handleCheckIn = () => {
     if (isCheckedIn) {
       Alert.alert("Perhatian", "Anda sudah melakukan check-in untuk kelas ini.");
+      return;
+    }
+
+    // Validasi catatan menggunakan useref
+    if (note.trim() === "") {
+      Alert.alert("Perhatian", "Catatan kehadiran wajib di isi.");
+      noteInputRef.current.focus(); // <-- Sihir useRef: Memaksa kursor pindah ke input
       return;
     }
 
@@ -107,6 +121,17 @@ const Home = () => {
           <Text>08:00 AM - 10:00 AM</Text>
           <Text>Lab 3</Text>
 
+          {/* Fitur Baru: Kolom input catatan dengan useRef */}
+          {!isCheckedIn && (
+            <TextInput
+              ref={noteInputRef} // <-- Menempelkan referensi ke elemen ini
+              style={styles.inputCatatan}
+              placeholder="Tulis catatan (cth: Hadir lab)"
+              value={note}
+              onChangeText={setNote}
+            />
+          )}
+
           {/* Modifikasi Tombol Check-in */}
           <TouchableOpacity
             style={[styles.button, isCheckedIn ? styles.buttonDisabled : styles.buttonActive]}
@@ -118,19 +143,16 @@ const Home = () => {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.classCard}>
-          <Text style={styles.subtitle}>Upcoming Class</Text>
-          <FlatList
-            data={upcoming.slice(0, 3)}
-            renderItem={renderItem}
-            keyExtractor={item => item.id.toString()}
-          />
-        </View>
-
-        <View style={styles.classCard}>
-          <Text style={styles.subtitle}>Attendance Summary</Text>
-          <Text>Total Present: {present}</Text>
-          <Text>Total Absent: {absent}</Text>
+        {/* Fitur baru : Statistik kehadiran (Hasil useMemo) */}
+        <View style={styles.stateCard}>
+          <View style={styles.statBox}>
+            <Text style={styles.statNumber}>{attendancceStats.present}</Text>
+            <Text style={styles.statLabel}>Present</Text>
+          </View>
+          <View style={styles.statBox}>
+            <Text style={[styles.statNumber, { color: "red" }]}>{attendancceStats.absent}</Text>
+            <Text style={styles.statLabel}>Absent</Text>
+          </View>
         </View>
 
         {/* Attendance History */}
@@ -176,6 +198,34 @@ const Home = () => {
 export default Home;
 
 const styles = StyleSheet.create({
+  inputCatatan: {
+    borderWidth: 1,
+    borderColor: "#ccc",
+    borderRadius: 8,
+    padding: 10,
+    marginTop: 15,
+    backgroundColor: "#fafafa",
+  },
+  stateCard: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    backgroundColor: "white",
+    padding: 15,
+    borderRadius: 10,
+    marginBottom: 20,
+  },
+  statBox: {
+    alignItems: "center",
+  },
+  statNumber: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "green",
+  },
+  statLabel: {
+    fontSize: 14,
+    color: "gray",
+  },
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
