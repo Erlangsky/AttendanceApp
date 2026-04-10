@@ -1,14 +1,61 @@
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, FlatList, SafeAreaView } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, FlatList, SafeAreaView, Alert } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 
+
+// Data awal ( Intial State )
+const initialHistory = [
+  { id: 1, course: "Mobile Programming", date: "2026-03-01", status: "Present" },
+  { id: 2, course: "Database Systems", date: "2026-03-02", status: "Present" },
+];
+
 const Home = () => {
-  const today = new Date().toISOString().split('T')[0];
 
-  const history = AttendanceData.filter(item => item.date < today);
-  const upcoming = AttendanceData.filter(item => item.date >= today);
-  const present = history.filter(item => item.status === "Present").length;
-  const absent = history.filter(item => item.status === "Absent").length;
+  // 1. STATE UNTUK RIWAYAT PRESENSI
+  const [historyData, setHistoryData] = useState(initialHistory);
+  // 2. STATE UNTUK STATUS TOMBOL CHECK-IN
+  const [isCheckedIn, setisCheckedIn] = useState(false);
+  // 3. STATE UNTUK JAM DIGITAL
+  const [currentTime, setCurrentTime] = useState(`Memuat jam...`);
+  const upcoming = historyData.filter(item => item.date >= new Date().toLocaleDateString('id-ID'));
+  const present = historyData.filter(item => item.status === "Present").length;
+  const absent = historyData.filter(item => item.status === "Absent").length;
 
+  // EFEK SIKLUS HIDUP (Mounting & Unmounting)
+  useEffect(() => {
+
+    // Jalankan timer setiap 1000 milidetik (1 detik
+    const timer = setInterval(() => {
+      const timeString = new Date().toLocaleTimeString('id-ID',
+        { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      setCurrentTime(timeString);
+    }, 1000);
+
+    // CLEANUP: matikan timer jika layar di tutup
+    return () => clearInterval(timer);
+  }, []); // Array kosong []] artinya jalankan hanya satu kali saat awal dibuka
+
+  // FUNGSI LOGIKA ABSEN
+  const handleCheckIn = () => {
+    if (isCheckedIn) {
+      Alert.alert("Perhatian", "Anda sudah melakukan check-in untuk kelas ini.");
+      return;
+    }
+
+    // 1. Buat data presensi baru
+    const newAttendance = {
+      id: Date.now().toString(),
+      course: "Mobile Programming",
+      date: new Date().toLocaleDateString('id-ID'), // Format YYYY-MM-DD
+      status: "Present",
+    };
+    // 2. Masukkan data baru ke urutan paling atas daftar history
+    setHistoryData([newAttendance, ...historyData]);
+
+    // 3. Kunci tombol Check in
+    setisCheckedIn(true);
+    Alert.alert("Sukses", `Berhasil Check in pada pukul ${currentTime}.`);
+  }
 
   const renderItem = ({ item }) => (
     <View style={styles.item}>
@@ -17,24 +64,30 @@ const Home = () => {
         <Text style={styles.date}>{item.date}</Text>
       </View>
 
-      {item.date < today && (
+      {item.date < historyData && (
         <View style={styles.status}>
           <MaterialIcons name={item.status === "Present" ? "check" : "remove"} size={20} color={item.status === "Present" ? "green" : "red"} />
 
-        <Text style={item.status === "Present" ? styles.present : styles.absent}>
-          {item.status}
+          <Text style={item.status === "Present" ? styles.present : styles.absent}>
+            {item.status}
 
-        </Text>
-      </View>
+          </Text>
+        </View>
       )}
 
     </View>
   );
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.title}>Attendance App</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.title}>Attendance App</Text>
+          {/* Tampilkan State Jam Digital */}
+          <Text style={styles.clockText}>{currentTime}</Text>
+        </View>
 
+        {/* Student Card */}
         <View style={styles.card}>
           <View style={styles.icon}>
             <MaterialIcons name="person" size={40} color="#555" />
@@ -47,14 +100,21 @@ const Home = () => {
           </View>
         </View>
 
+        {/* Today`s class */}
         <View style={styles.classCard}>
           <Text style={styles.subtitle}>Today's Class</Text>
           <Text>Mobile Programming</Text>
           <Text>08:00 AM - 10:00 AM</Text>
           <Text>Lab 3</Text>
 
-          <TouchableOpacity style={styles.button}>
-            <Text style={styles.buttonText}>CHECK IN</Text>
+          {/* Modifikasi Tombol Check-in */}
+          <TouchableOpacity
+            style={[styles.button, isCheckedIn ? styles.buttonDisabled : styles.buttonActive]}
+            onPress={handleCheckIn}
+            disabled={isCheckedIn}>
+            <Text style={styles.buttonText}>
+              {isCheckedIn ? "CHECKED IN" : "CHECK IN"}
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -68,19 +128,20 @@ const Home = () => {
         </View>
 
         <View style={styles.classCard}>
+          <Text style={styles.subtitle}>Attendance Summary</Text>
+          <Text>Total Present: {present}</Text>
+          <Text>Total Absent: {absent}</Text>
+        </View>
+
+        {/* Attendance History */}
+        <View style={styles.classCard}>
           <Text style={styles.subtitle}>Attendance History</Text>
           <FlatList
-            data={history}
+            data={historyData}
             keyExtractor={(item) => item.id}
             renderItem={renderItem}
             scrollEnabled={false}
           />
-        </View>
-
-        <View style={styles.classCard}>
-          <Text style={styles.subtitle}>Attendance History</Text>
-          <Text>Total Present: {present}</Text>
-          <Text>Total Absent: {absent}</Text>
         </View>
 
       </ScrollView>
@@ -88,32 +149,52 @@ const Home = () => {
   );
 };
 
-const AttendanceData = [
-  { id: 1, course: "Mobile Programming", date: "2026-03-01", status: "Present" },
-  { id: 2, course: "Database Systems", date: "2026-03-02", status: "Present" },
-  { id: 3, course: "Operating Systems", date: "2026-03-03", status: "Absent" },
-  { id: 4, course: "Computer Networks", date: "2026-03-04", status: "Present" },
-  { id: 5, course: "Software Engineering", date: "2026-03-05", status: "Present" },
-  { id: 6, course: "Data Structures", date: "2026-03-06", status: "Absent" },
-  { id: 7, course: "Algorithms", date: "2026-03-07", status: "Present" },
-  { id: 8, course: "Artificial Intelligence", date: "2026-03-08", status: "Present" },
-  { id: 9, course: "Cloud Computing", date: "2026-03-09", status: "Present" },
-  { id: 10, course: "Cyber Security", date: "2026-03-10", status: "Present" },
-  { id: 11, course: "Web Development", date: "2026-03-11", status: "Present" },
-  { id: 12, course: "Human-Computer Interaction", date: "2026-03-12", status: "Absent" },
-  { id: 13, course: "Discrete Mathematics", date: "2026-03-13", status: "Present" },
-  { id: 14, course: "Machine Learning", date: "2026-03-14", status: "Present" },
-  { id: 15, course: "Digital Logic", date: "2026-03-15", status: "Present" },
-  { id: 16, course: "Compilers", date: "2026-03-16", status: "Absent" },
-  { id: 17, course: "Mobile Programming", date: "2026-03-17", status: "Present" },
-  { id: 18, course: "Database Systems", date: "2026-03-18", status: "Present" },
-  { id: 19, course: "Operating Systems", date: "2026-03-19", status: "Present" },
-  { id: 20, course: "Computer Networks", date: "2026-03-20", status: "Present" },
-]
+
+// const AttendanceData = [
+//   { id: 1, course: "Mobile Programming", date: "2026-03-01", status: "Present" },
+//   { id: 2, course: "Database Systems", date: "2026-03-02", status: "Present" },
+//   { id: 3, course: "Operating Systems", date: "2026-03-03", status: "Absent" },
+//   { id: 4, course: "Computer Networks", date: "2026-03-04", status: "Present" },
+//   { id: 5, course: "Software Engineering", date: "2026-03-05", status: "Present" },
+//   { id: 6, course: "Data Structures", date: "2026-03-06", status: "Absent" },
+//   { id: 7, course: "Algorithms", date: "2026-03-07", status: "Present" },
+//   { id: 8, course: "Artificial Intelligence", date: "2026-03-08", status: "Present" },
+//   { id: 9, course: "Cloud Computing", date: "2026-03-09", status: "Present" },
+//   { id: 10, course: "Cyber Security", date: "2026-03-10", status: "Present" },
+//   { id: 11, course: "Web Development", date: "2026-03-11", status: "Present" },
+//   { id: 12, course: "Human-Computer Interaction", date: "2026-03-12", status: "Absent" },
+//   { id: 13, course: "Discrete Mathematics", date: "2026-03-13", status: "Present" },
+//   { id: 14, course: "Machine Learning", date: "2026-03-14", status: "Present" },
+//   { id: 15, course: "Digital Logic", date: "2026-03-15", status: "Present" },
+//   { id: 16, course: "Compilers", date: "2026-03-16", status: "Absent" },
+//   { id: 17, course: "Mobile Programming", date: "2026-03-17", status: "Present" },
+//   { id: 18, course: "Database Systems", date: "2026-03-18", status: "Present" },
+//   { id: 19, course: "Operating Systems", date: "2026-03-19", status: "Present" },
+//   { id: 20, course: "Computer Networks", date: "2026-03-20", status: "Present" },
+// ]
 
 export default Home;
 
 const styles = StyleSheet.create({
+  headerRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  clockText: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#007AFF",
+    fontVariant: ["tabular-nums"],
+  },
+  buttonActive: {
+    backgroundColor: "#007AFF",
+  },
+  buttonDisabled: {
+    backgroundColor: "#A0C4FF",
+  },
+
   container: {
     flex: 1,
     padding: 20,
